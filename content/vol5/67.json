@@ -164,5 +164,12 @@
     }
    ]
   }
+ ],
+ "extra_tabs": [
+  {
+   "id": "deep",
+   "label": "深读：刹车是怎样失灵的",
+   "file": "_v5-67-deep.html"
+  }
  ]
 }
