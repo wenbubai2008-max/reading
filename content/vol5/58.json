@@ -209,5 +209,12 @@
     }
    ]
   }
+ ],
+ "extra_tabs": [
+  {
+   "id": "deep",
+   "label": "深读：理论与1957年",
+   "file": "_v5-58-deep.html"
+  }
  ]
 }

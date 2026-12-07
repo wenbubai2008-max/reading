@@ -546,3 +546,4 @@ mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
 .termitem p{margin:6px 0 0;font-size:13.5px;line-height:1.7}
 .termitem .where{color:var(--muted);font-size:12.5px}
 .mtoc.msub a{font-size:13px;padding:4px 10px}
+.tw th:first-child,.tw td:first-child{min-width:4.5em}

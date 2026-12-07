@@ -194,5 +194,12 @@
     }
    ]
   }
+ ],
+ "extra_tabs": [
+  {
+   "id": "deep",
+   "label": "深读：说对了为什么没做到",
+   "file": "_v5-51-deep.html"
+  }
  ]
 }
