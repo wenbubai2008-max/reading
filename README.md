@@ -19,6 +19,8 @@ shuihu-other-read.html 两本新版本的独立正文阅读器
 assets/shuihu-data.js 七十回目录和来源地址
 assets/shuihu-commentary.js 原多版本研究存档（当前金圣叹阅读页不加载）
 method.html           总论：思维方法（生成）
+search.html           搜索与索引（生成）；数据在 search-index.json（生成）
+content/start.json    毛选首页“第一次来？从这十篇开始”的篇目，填 v卷-篇号，如 "v4-59"
 v1/NN.html            第一卷各篇（生成）
 assets/site.css/.js   共享样式和脚本
 content/vol1/NN.json  每篇的内容：背景、分节提要、注解、方法、应用、争议
@@ -31,6 +33,20 @@ tools/split_corpus.py 把本地 PDF 切成单篇 JSON
 **改内容只改 `content/`，不要直接改生成的 HTML。**
 
 在 GitHub 网页上改完 `content/` 里的文件并提交后，Actions 会自动运行 `tools/build.py` 重新生成网页（约 1–2 分钟），再由 Pages 发布。在本地改的话，运行 `python3 tools/build.py` 后一起提交。
+
+## 注解深度分级（自动）
+
+`build.py` 按内容自动给每篇标级，显示在本书首页卷卡、各卷目录和每篇页首：
+
+- **精读**：有 `extra_tabs`（深读等附加栏目）
+- **详注**：各条注解正文合计 ≥ 150 字（`DETAIL_CHARS`）
+- **简注**：其余，页面上会提示“只有简短提要和少量注解”
+
+补写注解后重新生成，级别会自动变化。
+
+## 字体
+
+不加载 Google 字体（中国大陆打不开会白屏），只用系统字体，见 `assets/site.css` 里的 `--serif`、`--sans`。
 
 ## 每篇 JSON 的字段
 

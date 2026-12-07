@@ -8,7 +8,7 @@
   content/vol5/NN.json   第五卷重点篇，NN 是第五卷目录里的篇序（1—70）
 运行：python3 tools/build.py   → 生成 index.html、maoxuan.html、method.html、v1/NN.html、v5/NN.html、v5/index.html
 """
-import hashlib, html, json, os, re, glob
+import collections, hashlib, html, json, os, re, glob
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = 'wenbubai2008-max/reading'
@@ -20,9 +20,26 @@ METHOD_NAMES = {
     'm07': '分层、量化、区别对待', 'm08': '战略上藐视，战术上重视', 'm09': '一般号召加个别指导',
     'm10': '又联合又斗争', 'm11': '能动性有边界', 'm12': '有的放矢地表达',
 }
-FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
-         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-         '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet">')
+# 不再加载 Google 字体：fonts.googleapis.com 在中国大陆打不开，会让页面白屏几秒。字体用系统自带的（见 site.css 的 --serif/--sans）。
+FONTS = ''
+
+# 注解深度分级。只按数据自动判断，不靠手标：
+#   精读：有“深读”等附加栏目
+#   详注：注解正文合计 ≥ DETAIL_CHARS 字
+#   简注：其余（只有简短提要和少量注）
+DETAIL_CHARS = 150
+LEVELS = {'deep': ('精读', '有深读等附加栏目'), 'detail': ('详注', '分节提要和较完整的注解'), 'brief': ('简注', '只有简短提要和少量注解，待补充')}
+
+def depth(a):
+    if a.get('extra_tabs'):
+        return 'deep'
+    chars = sum(len(n['text']) for s in a['sections'] for n in s.get('notes', []))
+    return 'detail' if chars >= DETAIL_CHARS else 'brief'
+
+def depth_badge(a):
+    k = depth(a)
+    return f'<span class="lvl lvl-{k}" title="{LEVELS[k][1]}">{LEVELS[k][0]}</span>'
+
 
 def esc(s):
     return html.escape(s, quote=True)
@@ -63,7 +80,7 @@ def asset_ver():
 def head(title, root):
     return (f'<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f'<title>{esc(title)}</title>\n{FONTS}\n'
+            f'<title>{esc(title)}</title>\n'
             f'<link rel="stylesheet" href="{root}assets/site.css?v={asset_ver()}">\n</head>\n<body>\n')
 
 def topbar(root, current):
@@ -72,9 +89,10 @@ def topbar(root, current):
                 f'<small>读过的书，和读书时想清楚的事</small></a></header>\n')
     cur = lambda k: ' aria-current="page"' if k == current else ''
     vols = ''.join(f'<a href="{root}v{n}/index.html"{cur("v" + str(n))} title="第{c}卷">{c}</a>' for n, c in zip(range(1, 6), '一二三四五'))
-    links = (f'<a href="{root}maoxuan.html"{cur("home")}>本书首页</a>'
+    links = (f'<a href="{root}maoxuan.html"{cur("home")}><span class="wide-only">本书</span>首页</a>'
              f'<span class="volnav" aria-label="分卷">卷{vols}</span>'
-             f'<a href="{root}method.html"{cur("method")}>总论：思维方法</a>')
+             f'<a href="{root}method.html"{cur("method")}>总论<span class="wide-only">：思维方法</span></a>'
+             f'<a href="{root}search.html"{cur("search")} class="nav-search">搜索<span class="wide-only">与索引</span></a>')
     return (f'<header class="topbar"><a class="brand" href="{root}index.html">读书</a>'
             f'<span class="crumb">›</span><a class="book" href="{root}maoxuan.html">毛泽东选集</a>'
             f'<nav class="sitenav" aria-label="本书栏目">{links}</nav></header>\n')
@@ -152,7 +170,7 @@ def article_page(a, arts):
     btns = ''.join(f'<button role="tab" id="t-{k}" aria-controls="p-{k}" aria-selected="{"true" if i == 0 else "false"}" '
                    f'data-view="{k}">{esc(l)}</button>' for i, (k, l) in enumerate(tabs))
     meta = ''.join(f'<div><b>{esc(k)}</b>{esc(v)}</div>' for k, v in a['meta'])
-    meta += f'<div><b>本页注解</b>{len(a["sections"])} 节提要 · {nnotes} 条注</div>'
+    meta += f'<div><b>本页注解</b>{len(a["sections"])} 节提要 · {nnotes} 条注 {depth_badge(a)}</div>'
     method_links = ''.join(
         f'<li><a href="{root}method.html#{m}"><span class="mid">{m[1:]}</span>{esc(METHOD_NAMES[m])}</a></li>' for m in a.get('methods', []))
     read = (f'<section class="panel long" id="p-read" role="tabpanel" aria-labelledby="t-read" hidden>'
@@ -193,7 +211,8 @@ def article_page(a, arts):
             '<button type="submit">确定</button></div>'
             '<label class="rem"><input type="checkbox" id="orig-rem" checked> 在这台设备上记住</label><p class="err" id="orig-err" hidden>密码不对，请再试一次。</p></form>'
             + (f'<div class="notice"><div><b>原文。</b><a href="{tl}">阅读这篇的原文 →</a>{"（2026 年 12 月 31 日前需要密码）" if text_locked() else ""}。下面是分节提要和注解，点下划线的词可以定位到右侧的注。</div></div>' if tl else '<div class="notice"><div>下面是分节提要和注解，点下划线的词可以定位到右侧的注。</div></div>') +
-            f'<p class="mx-notes-entry"><a href="#" id="mx-notes-btn">写笔记</a></p>'
+            ('<div class="notice brief-note"><div><b>简注。</b>这篇目前只有简短提要和少量注解，还没有展开分析。</div></div>' if depth(a) == 'brief' else '') +
+            f'<p class="mx-notes-entry"><a href="#" id="mx-notes-btn">作者笔记（需密码）</a></p>'
             '<div class="legend"><span><i class="lo"></i>原文（宋体，米黄底）</span><span><i class="la"></i>提要和注解（黑体，蓝线，由 Claude 撰写）</span></div>'
             f'{secs}</section>\n{read}\n{bg}\n{extra_html}'
             '<dialog id="mx-token" class="mx-dlg"><h3>GitHub 令牌</h3>'
@@ -212,13 +231,16 @@ def biglist(arts):
 def home_page(arts, arts5, arts2=(), arts3=(), arts4=()):
     root = ''
     items = load_text_index()
+    all_by = {(a['vol'], a['no']): a for a in list(arts) + list(arts2) + list(arts3) + list(arts4) + list(arts5)}
     cards = []
     for n in range(1, 6):
         years, period = VOL_INFO[n]
         total = len([t for t in items if t.get('volno') == n])
         done = {1: len(arts), 2: len(arts2), 3: len(arts3), 4: len(arts4), 5: len(arts5)}.get(n, 0)
+        lst = {1: arts, 2: arts2, 3: arts3, 4: arts4, 5: arts5}[n]
+        lv = collections.Counter(depth(a) for a in lst)
         if done and done >= total:
-            st, cls = f'{done} 篇全部注解', 'done'
+            st, cls = '<span class="lvmix">' + ' '.join(f'<i class="lvl lvl-{k}">{LEVELS[k][0]} {lv[k]}</i>' for k in LEVELS if lv[k]) + '</span>', 'done'
         elif done:
             st, cls = f'重点 {done} 篇已注解 · 其余可读原文', 'part'
         else:
@@ -231,13 +253,32 @@ def home_page(arts, arts5, arts2=(), arts3=(), arts4=()):
 <h1>《毛泽东选集》逐篇注解与深读</h1>
 <p class="lede">每篇文章做三件事：讲清楚写作背景和名词，把文章的推理过程拆开，再看它的方法今天还能怎么用、局限在哪里。观点会过时，思考的方法可以带走。</p>
 <div class="volgrid">{"".join(cards)}</div>
-<div class="cards">
-  <a class="card" href="method.html"><b>总论：思维方法</b><span>从五卷里提炼的 12 条底层逻辑，每条都标出处、用法和失灵条件。</span></a>
+{start_route(all_by)}
+<h2 class="vh">更多读法</h2>
+<div class="cards two">
+  <a class="card" href="method.html"><b>总论：思维方法</b><span>从五卷里提炼的 12 条底层逻辑，每条都标出处、用法和失灵条件；每条下面列出用到它的全部篇目，可以按方法读。</span></a>
+  <a class="card" href="search.html"><b>搜索与索引</b><span>按词搜全部 {sum(len(x) for x in (arts, arts2, arts3, arts4, arts5))} 篇的提要和注解；也可以按名词、史实、人物等类别查注解词条。</span></a>
 </div>
 </main></div>
 
 '''
     return head('毛泽东选集 · 读书', root) + topbar(root, 'home') + body + foot(root)
+
+def start_route(arts_by):
+    p = C('start.json')
+    if not os.path.exists(p):
+        return ''
+    cfg = json.load(open(p, encoding='utf-8'))
+    lis = []
+    for i, key in enumerate(cfg['items'], 1):
+        m = re.fullmatch(r'v([1-5])-(\d+)', key)
+        a = arts_by.get((m.group(1), int(m.group(2)))) if m else None
+        if not a:
+            continue
+        lis.append(f'<li><a href="v{a["vol"]}/{a["no"]:02d}.html"><span class="n">{i}</span><span class="t">{esc(a["title"])}'
+                   f'<span class="d">{VOL_NAME[a["vol"]]} · {esc(a["date"])} {depth_badge(a)}</span></span><span class="g">{esc(a["gist"])}</span></a></li>')
+    return (f'<section class="start"><h2 class="vh">{esc(cfg["title"])}</h2><p class="note-s">{esc(cfg.get("note", ""))}</p>'
+            f'<ol class="biglist startlist">{"".join(lis)}</ol></section>')
 
 def resolve_links(html_, root, arts_by):
     """[[v1-NN]] → 注解页；[[t:标题]] → 原文页。"""
@@ -278,13 +319,16 @@ def vol_index_page(n, arts_by):
         if a:
             nann += 1
             rows.append(f'<li class="has-ann"><a href="{no:02d}.html"><span class="n">{seq}</span><span class="t">{esc(t["title"])}'
-                        f'<span class="d">{esc(t["date"])}</span></span><span class="g">{esc(a["gist"])}</span></a>'
+                        f'<span class="d">{esc(t["date"])} {depth_badge(a)}</span></span><span class="g">{esc(a["gist"])}</span></a>'
                         f'<a class="tag-note" href="{root}text/{t["file"]}">原文</a></li>')
         else:
             rows.append(f'<li><a href="{root}text/{t["file"]}"><span class="n">{seq}</span><span class="t">{esc(t["title"])}'
                         f'<span class="d">{esc(t["date"])}</span></span><span class="g">原文 · 约 {t["chars"]//100/10:.1f} 千字</span></a></li>')
     lock = "（2026 年 12 月 31 日前需要密码）" if text_locked() else ""
-    status = (f'共 {len(items)} 篇，全部已做注解和分析。' if nann == len(items) else
+    lv = collections.Counter(depth(arts_by[(vol, t.get('v' + vol))]) for t in items if t.get('v' + vol) and (vol, t.get('v' + vol)) in arts_by)
+    mix = '，'.join(f'{LEVELS[k][0]} {lv[k]} 篇' for k in LEVELS if lv[k])
+    legend = '精读 = 有深读等附加栏目；详注 = 分节提要和较完整的注解；简注 = 只有简短提要和少量注解，待补充。'
+    status = (f'共 {len(items)} 篇，都有注解：{mix}。<br>{legend}' if nann == len(items) else
               f'共 {len(items)} 篇。带摘要的 {nann} 篇已做注解和分析，点进去看；其余直接打开原文{lock}。' if nann else
               f'共 {len(items)} 篇。这一卷的注解还没有做，下面每篇都可以直接打开原文{lock}。')
     body = (f'<div class="shell wide"><main><div class="eyebrow"><a href="{root}maoxuan.html">毛泽东选集</a> › 第{cn}卷</div>'
@@ -305,6 +349,7 @@ def shelf_page():
         f'</a>'
         for b in books)
     body = (f'<main class="bookshelf-home">'
+            f'<header class="shelf-head"><h1>读书</h1><p>读过的书，和读书时想清楚的事。</p></header>'
 
             f'<div class="bookshelf-grid">{cards}</div>'
             f'</main>\n')
@@ -334,6 +379,7 @@ def method_page(arts):
         return blk.replace('<dt class="fail">', rel + '<dt class="fail">', 1)
     body = re.sub(r'<div class="method" id="(m\d\d)">.*?</dl>', backlinks, body, flags=re.S)
     body = re.sub(r'\[\[v([1-5])-(\d\d)\]\]', link, body)
+    body = body.replace('[[METHOD_LINKS]]', ''.join(f'    <li><a href="#{k}"><span>{k[1:]}</span>{esc(v)}</a></li>\n' for k, v in METHOD_NAMES.items()))
     return head('总论：思维方法 · 毛选 · 读书', root) + topbar(root, 'method') + f'<div class="shell wide"><main class="long">{body}</main></div>\n' + foot(root)
 
 def text_index_page():
@@ -354,6 +400,31 @@ def text_index_page():
         body.append('</ol>')
     body.append('</main></div>')
     return head('原文 · 毛选 · 读书', root) + topbar(root, 'text') + ''.join(body) + foot(root)
+
+def search_index(all_arts):
+    out = []
+    for a in all_arts:
+        notes = [n for s in a['sections'] for n in s.get('notes', [])]
+        blob = ' '.join([a['gist'], a.get('method_note', ''), ' '.join(a.get('use', [])), ' '.join(a.get('debate', [])),
+                         ' '.join(a.get('after', [])), ' '.join(a.get('background', [])),
+                         ' '.join(s['h'] + ' ' + s['sum'] for s in a['sections']),
+                         ' '.join(n['term'] + ' ' + n['text'] for n in notes if n.get('kind', '注') == '读法')])
+        out.append({'k': f'v{a["vol"]}-{a["no"]:02d}', 'v': int(a['vol']), 'n': a['no'], 't': a['title'], 'd': a['date'],
+                    'g': a['gist'], 'l': LEVELS[depth(a)][0], 'x': blob,
+                    'terms': [[n['term'], n.get('kind', '注'), n['text']] for n in notes if n.get('kind', '注') != '读法']})
+    return out
+
+def search_page(n_arts):
+    root = ''
+    body = (f'<div class="shell wide"><main data-search="search-index.json">'
+            f'<div class="eyebrow"><a href="maoxuan.html">毛泽东选集</a> › 搜索与索引</div><h1>搜索与索引</h1>'
+            f'<form class="searchbox" role="search" onsubmit="return false"><input id="q" type="search" placeholder="输入词语，如：统一战线、买办、调查" autocomplete="off" aria-label="搜索">'
+            f'</form><p class="note-s" id="s-status">在 {n_arts} 篇的标题、主旨、提要和注解里搜索。只搜本站写的注解，原文不在搜索范围内。</p>'
+            f'<ol class="biglist" id="s-results"></ol>'
+            f'<section id="s-index"><h2 class="vh">注解词条索引</h2><p class="note-s">注解里解释过的名词、史实、人物、组织等，按类别列出；点开词条看解释和出现的篇目。（“读法”类注解是阅读提示，不列入索引，但可以搜索。）</p>'
+            f'<div class="kindtabs" id="s-kinds"></div><div id="s-terms" class="termgrid"></div></section>'
+            f'<noscript><p>搜索需要开启 JavaScript。</p></noscript></main></div>\n')
+    return head('搜索与索引 · 毛选 · 读书', root) + topbar(root, 'search') + body + foot(root)
 
 def main():
     arts = load_articles('1')
@@ -380,6 +451,9 @@ def main():
     open(os.path.join(ROOT, 'maoxuan.html'), 'w', encoding='utf-8').write(home_page(arts, arts5, arts2, arts3, arts4))
     open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(shelf_page())
     open(os.path.join(ROOT, 'method.html'), 'w', encoding='utf-8').write(method_page(arts))
+    all_arts = arts + arts2 + arts3 + arts4 + arts5
+    json.dump(search_index(all_arts), open(os.path.join(ROOT, 'search-index.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    open(os.path.join(ROOT, 'search.html'), 'w', encoding='utf-8').write(search_page(len(all_arts)))
     print(f'生成 第一卷 {len(arts)} 篇 + 第二卷 {len(arts2)} 篇 + 第三卷 {len(arts3)} 篇 + 第四卷 {len(arts4)} 篇 + 第五卷 {len(arts5)} 篇 + 书架 + 本书首页 + 总论')
 
 if __name__ == '__main__':

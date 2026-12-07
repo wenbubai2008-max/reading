@@ -4,8 +4,9 @@
   --line:#d5dbe1; --accent:#b3261e; --accent-soft:#f7e4e2; --hl:#fff4cc;
   --orig-bg:#fbf6ea; --orig-line:#cdb98c; --orig-ink:#2a2118; --orig-tag:#8a6a2e;
   --ana:#2f5f8a; --ana-bg:#f5f8fb;
-  --serif:"Noto Serif SC","Songti SC","STSong",serif;
-  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  /* 只用系统自带字体：不依赖 Google 字体，中国大陆打开也不会卡住 */
+  --serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","Noto Serif SC","SimSun",serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Noto Sans SC",system-ui,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -481,3 +482,67 @@ details.fold[open]{padding-bottom:12px}
 }
 .bookshelf-entry.shelf-shuihu120 .bookshelf-cover span{color:#edf0e3;font-size:30px}
 .method dd.rel summary{cursor:pointer;color:var(--muted)}.method dd.rel details[open] summary{margin-bottom:4px}
+
+
+/* ==== 2026-12 改版：手机排版、深度分级、入门路线、搜索 ==== */
+.sitenav a{white-space:nowrap}
+@media (max-width:640px){
+  .topbar{flex-wrap:wrap;row-gap:4px;column-gap:10px}
+  .sitenav{width:100%;overflow-x:auto;gap:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .sitenav::-webkit-scrollbar{display:none}
+  .sitenav a{padding:5px 9px;font-size:13.5px}
+  .volnav{white-space:nowrap;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:0 4px}
+  .wide-only{display:none}
+}
+/* 栏目标签：还有没露出来的标签时右侧渐隐 */
+.tabs{scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs.more{-webkit-mask-image:linear-gradient(to right,#000 80%,transparent);mask-image:linear-gradient(to right,#000 80%,transparent)}
+/* 卷目录：手机上摘要不再被右侧“原文”标签挤窄 */
+@media (max-width:700px){
+  .textlist .g{text-align:left;padding-right:0}
+  .textlist .t{padding-right:46px}
+  .tag-note{top:10px;right:10px}
+}
+/* 回到顶部 */
+.totop{position:fixed;right:16px;bottom:18px;z-index:20;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.totop[hidden]{display:none}
+.totop:hover{border-color:var(--accent);color:var(--accent)}
+/* 注解深度 */
+.lvl{display:inline-block;font-style:normal;font-family:var(--sans);font-weight:500;font-size:11px;line-height:1.5;border-radius:999px;padding:0 7px;border:1px solid currentColor;vertical-align:1px;margin-left:4px;white-space:nowrap}
+.lvl-deep{color:var(--accent);background:var(--accent-soft)}
+.lvl-detail{color:var(--ana)}
+.lvl-brief{color:var(--muted)}
+.volcard .lvmix{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.volcard .lvmix .lvl{margin-left:0}
+.notice.brief-note{border-left-color:var(--muted)}
+/* 书架页头 */
+.shelf-head{text-align:center;max-width:36em;margin:0 auto 28px}
+.shelf-head h1{font-size:34px;letter-spacing:.2em;margin:0 0 6px}
+.shelf-head p{color:var(--muted);margin:0;font-size:14.5px}
+/* 入门路线 */
+.start{margin:8px 0 8px}
+.start .vh{margin-top:32px}
+.startlist a{grid-template-columns:2.2em minmax(0,16em) minmax(0,1fr)}
+@media (max-width:700px){.startlist a{grid-template-columns:2em minmax(0,1fr)}}
+.cards.two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.cards .card span{display:block}
+/* 搜索与索引 */
+.searchbox{margin:10px 0 6px}
+.searchbox input{width:100%;font:inherit;font-size:17px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.searchbox input:focus{outline:2px solid var(--accent);outline-offset:1px}
+#s-results{margin-top:12px}
+#s-results .hit{display:block;margin-top:4px;font-size:13px;color:var(--ink);opacity:.85}
+mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
+.kindtabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.kindtabs button{font:inherit;font-size:13.5px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:3px 12px;cursor:pointer}
+.kindtabs button small{color:var(--muted);margin-left:2px}
+.kindtabs button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.termgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;align-items:start}
+.termitem{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px}
+.termitem[open]{grid-column:1/-1}
+.termitem summary{cursor:pointer;font-family:var(--serif);font-weight:600}
+.termitem summary small{font-family:var(--sans);font-weight:400;color:var(--muted);font-size:12px}
+.termitem p{margin:6px 0 0;font-size:13.5px;line-height:1.7}
+.termitem .where{color:var(--muted);font-size:12.5px}
+.mtoc.msub a{font-size:13px;padding:4px 10px}

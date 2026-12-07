@@ -30,7 +30,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html maoxuan.html method.html v1 v2 v3 v4 v5 text/index.html
+          git add index.html maoxuan.html method.html search.html search-index.json v1 v2 v3 v4 v5 text/index.html
           if git diff --cached --quiet; then
             echo "网页没有变化"
           else
